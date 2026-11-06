@@ -16,6 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(Qt6 6.5 REQUIRED COMPONENTS
     Quick
     Qml
+    DBus
 )
 
 qt_policy(SET QTP0001 NEW)
@@ -25,6 +26,9 @@ qt_standard_project_setup()
 
 qt_add_executable(DynamicIslandApp
     src/main.cpp
+
+    src/integrations/music/MusicController.cpp
+    src/integrations/music/MusicController.h
 )
 
 qt_add_qml_module(DynamicIslandApp
@@ -39,6 +43,7 @@ target_link_libraries(DynamicIslandApp
     PRIVATE
         Qt6::Quick
         Qt6::Qml
+        Qt6::DBus
 )
 
 set_target_properties(DynamicIslandApp PROPERTIES
