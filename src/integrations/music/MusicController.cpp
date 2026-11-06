@@ -1,9 +1,11 @@
 
 #include "MusicController.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusReply>
 #include <QDBusVariant>
 #include <QDBusObjectPath>
@@ -18,7 +20,8 @@ namespace
 {
     QVariant unwrapVariant(QVariant value)
     {
-        while (value.metaType().id() == QMetaType::fromType<QDBusVariant>().id())
+        while (value.metaType().id() ==
+               QMetaType::fromType<QDBusVariant>().id())
         {
             value = value.value<QDBusVariant>().variant();
         }
@@ -26,21 +29,49 @@ namespace
         return value;
     }
 
+    QVariantMap readMetadataMap(const QVariant &value)
+    {
+        const QVariant metadata = unwrapVariant(value);
+
+        if (metadata.metaType().id() ==
+            QMetaType::fromType<QVariantMap>().id())
+        {
+            return metadata.toMap();
+        }
+
+        if (metadata.metaType().id() ==
+            QMetaType::fromType<QDBusArgument>().id())
+        {
+            const QDBusArgument argument =
+                metadata.value<QDBusArgument>();
+
+            return qdbus_cast<QVariantMap>(argument);
+        }
+
+        qWarning() << "Unexpected MPRIS metadata type:"
+                   << metadata.metaType().name();
+
+        return {};
+    }
+
     QString readArtist(const QVariant &value)
     {
         const QVariant artist = unwrapVariant(value);
 
-        if (artist.metaType().id() == QMetaType::fromType<QString>().id())
+        if (artist.metaType().id() ==
+            QMetaType::fromType<QString>().id())
         {
             return artist.toString().trimmed();
         }
 
-        if (artist.metaType().id() == QMetaType::fromType<QStringList>().id())
+        if (artist.metaType().id() ==
+            QMetaType::fromType<QStringList>().id())
         {
             return artist.toStringList().join(", ").trimmed();
         }
 
-        if (artist.metaType().id() == QMetaType::fromType<QVariantList>().id())
+        if (artist.metaType().id() ==
+            QMetaType::fromType<QVariantList>().id())
         {
             QStringList artists;
 
@@ -50,9 +81,7 @@ namespace
                     unwrapVariant(item).toString().trimmed();
 
                 if (!name.isEmpty())
-                {
                     artists.append(name);
-                }
             }
 
             return artists.join(", ");
@@ -61,16 +90,12 @@ namespace
         return artist.toString().trimmed();
     }
 
-    QVariantMap readMetadataMap(const QVariant &value)
+    QString readString(const QVariantMap &metadata,
+                       const QString &key)
     {
-        const QVariant metadata = unwrapVariant(value);
-
-        if (metadata.metaType().id() == QMetaType::fromType<QVariantMap>().id())
-        {
-            return metadata.toMap();
-        }
-
-        return {};
+        return unwrapVariant(metadata.value(key))
+            .toString()
+            .trimmed();
     }
 }
 
@@ -144,11 +169,9 @@ void MusicController::detectPlayer()
     auto *interface = bus.interface();
 
     if (!interface)
-    {
         return;
-    }
 
-    QDBusReply<QStringList> reply =
+    const QDBusReply<QStringList> reply =
         interface->registeredServiceNames();
 
     if (!reply.isValid())
@@ -175,13 +198,9 @@ void MusicController::detectPlayer()
         return;
     }
 
-    // Preserve the current player while it remains registered.
     if (!m_service.isEmpty() && players.contains(m_service))
-    {
         return;
-    }
 
-    // Prefer a player that is currently playing.
     for (const QString &service : players)
     {
         QDBusInterface properties(
@@ -190,7 +209,7 @@ void MusicController::detectPlayer()
             "org.freedesktop.DBus.Properties",
             bus);
 
-        QDBusReply<QDBusVariant> statusReply =
+        const QDBusReply<QDBusVariant> statusReply =
             properties.call(
                 "Get",
                 QStringLiteral("org.mpris.MediaPlayer2.Player"),
@@ -200,20 +219,21 @@ void MusicController::detectPlayer()
             unwrapVariant(statusReply.value().variant()).toString() == QStringLiteral("Playing"))
         {
             m_service = service;
+            qInfo() << "Selected MPRIS player:" << m_service;
             return;
         }
     }
 
     m_service = players.first();
+
+    qInfo() << "Selected MPRIS player:" << m_service;
 }
 
 QVariant MusicController::readProperty(
     const QString &propertyName) const
 {
     if (m_service.isEmpty())
-    {
         return {};
-    }
 
     QDBusInterface properties(
         m_service,
@@ -221,7 +241,7 @@ QVariant MusicController::readProperty(
         "org.freedesktop.DBus.Properties",
         QDBusConnection::sessionBus());
 
-    QDBusReply<QDBusVariant> reply =
+    const QDBusReply<QDBusVariant> reply =
         properties.call(
             "Get",
             QStringLiteral("org.mpris.MediaPlayer2.Player"),
@@ -229,6 +249,10 @@ QVariant MusicController::readProperty(
 
     if (!reply.isValid())
     {
+        qWarning() << "Could not read MPRIS property:"
+                   << propertyName
+                   << reply.error().message();
+
         return {};
     }
 
@@ -239,9 +263,7 @@ void MusicController::callPlayerMethod(
     const QString &methodName)
 {
     if (m_service.isEmpty())
-    {
         return;
-    }
 
     QDBusInterface player(
         m_service,
@@ -288,51 +310,40 @@ void MusicController::refresh()
     m_playbackStatus =
         readProperty("PlaybackStatus").toString();
 
-    // Read complete MPRIS metadata.
     const QVariant metadataValue =
         readProperty("Metadata");
 
     const QVariantMap metadata =
         readMetadataMap(metadataValue);
 
-    // Track title.
-    m_title = unwrapVariant(
-                  metadata.value("xesam:title"))
-                  .toString()
-                  .trimmed();
+    // Track title
+    m_title = readString(metadata, "xesam:title");
 
-    // Artist can be a string or a list.
-    m_artist = readArtist(
-        metadata.value("xesam:artist"));
+    // Artist
+    m_artist = readArtist(metadata.value("xesam:artist"));
 
-    // Album artwork.
-    m_artUrl = unwrapVariant(
-                   metadata.value("mpris:artUrl"))
-                   .toString()
-                   .trimmed();
+    // Album artwork
+    m_artUrl = readString(metadata, "mpris:artUrl");
 
-    // Track identifier.
-    m_trackId = unwrapVariant(
-                    metadata.value("mpris:trackid"))
-                    .toString();
+    // Track identifier
+    m_trackId = readString(metadata, "mpris:trackid");
 
-    // Track duration in microseconds.
+    // Duration in microseconds
     const qlonglong durationMicroseconds =
-        unwrapVariant(
-            metadata.value("mpris:length"))
+        unwrapVariant(metadata.value("mpris:length"))
             .toLongLong();
 
     m_duration =
         static_cast<double>(durationMicroseconds) / 1000000.0;
 
-    // Current position in microseconds.
+    // Position in microseconds
     const qlonglong positionMicroseconds =
         readProperty("Position").toLongLong();
 
     m_position =
         static_cast<double>(positionMicroseconds) / 1000000.0;
 
-    // Supported playback capabilities.
+    // Playback capabilities
     m_canGoNext =
         readProperty("CanGoNext").toBool();
 
@@ -341,6 +352,14 @@ void MusicController::refresh()
 
     m_canSeek =
         readProperty("CanSeek").toBool();
+
+    // Diagnostic information
+    if (m_title.isEmpty())
+    {
+        qWarning() << "MPRIS title is empty.";
+        qWarning() << "Metadata keys:" << metadata.keys();
+        qWarning() << "Metadata value:" << metadataValue;
+    }
 
     emit stateChanged();
 }
@@ -372,9 +391,7 @@ void MusicController::previous()
 void MusicController::seek(double seconds)
 {
     if (!m_canSeek || m_trackId.isEmpty())
-    {
         return;
-    }
 
     seconds = qBound(0.0, seconds, m_duration);
 

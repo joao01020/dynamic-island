@@ -31,7 +31,7 @@ Window {
     Rectangle {
         id: island
 
-        width: islandWindow.expanded ? 430 : 320
+        width: islandWindow.expanded ? 430 : 280
         height: islandWindow.expanded ? 145 : 38
 
         anchors.horizontalCenter: parent.horizontalCenter
@@ -60,6 +60,14 @@ Window {
             }
         }
 
+        Behavior on radius {
+            NumberAnimation {
+                duration: 280
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        // Background gradient
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -95,7 +103,7 @@ Window {
             }
         }
 
-        // Compact mode
+        // Compact waveform mode
         Item {
             id: compactContent
 
@@ -103,49 +111,59 @@ Window {
             visible: !islandWindow.expanded
 
             Row {
-                anchors.fill: parent
-                anchors.leftMargin: 17
-                anchors.rightMargin: 17
+                anchors.left: parent.left
+                anchors.leftMargin: 18
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
 
-                spacing: 10
+                Repeater {
+                    model: 5
 
-                Text {
-                    text: "DI"
+                    delegate: Item {
+                        id: waveContainer
 
-                    width: 20
-                    height: parent.height
+                        width: 4
+                        height: 24
 
-                    color: "#ffffff"
-                    font.pixelSize: 13
-                    font.bold: true
+                        property int barIndex: index
 
-                    verticalAlignment: Text.AlignVCenter
-                }
+                        Rectangle {
+                            id: waveBar
 
-                Rectangle {
-                    width: 6
-                    height: 6
-                    radius: 3
+                            width: 4
+                            height: 5
 
-                    color: musicController.playbackStatus === "Playing"
-                           ? "#64d98b" : "#777777"
+                            anchors.centerIn: parent
 
-                    y: (parent.height - height) / 2
-                }
+                            radius: 2
+                            color: musicController.playbackStatus === "Playing"
+                                   ? "#eeeeee" : "#777777"
 
-                Text {
-                    width: 220
-                    height: parent.height
+                            SequentialAnimation on height {
+                                running: musicController.playbackStatus === "Playing"
+                                loops: Animation.Infinite
 
-                    text: musicController.title
-                    visible: musicController.title.trim().length > 0
+                                NumberAnimation {
+                                    to: 19 - (waveContainer.barIndex % 3) * 3
+                                    duration: 220 + waveContainer.barIndex * 65
+                                    easing.type: Easing.InOutSine
+                                }
 
-                    color: "#e8e8e8"
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
+                                NumberAnimation {
+                                    to: 4 + (waveContainer.barIndex % 2) * 2
+                                    duration: 260 + waveContainer.barIndex * 45
+                                    easing.type: Easing.InOutSine
+                                }
+                            }
 
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
+                            Behavior on height {
+                                NumberAnimation {
+                                    duration: 180
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -427,7 +445,7 @@ Window {
             }
         }
 
-        // Click on empty island area to toggle expansion
+        // Toggle expansion by clicking empty areas
         TapHandler {
             id: islandTapHandler
 
