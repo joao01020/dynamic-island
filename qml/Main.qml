@@ -20,6 +20,10 @@ Window {
 
     property bool expanded: false
 
+    // Music visibility
+    readonly property bool musicPlaying:
+        musicController.playbackStatus === "Playing"
+
     function formatTime(seconds) {
         const value = Math.max(0, Math.floor(seconds))
         const minutes = Math.floor(value / 60)
@@ -136,11 +140,11 @@ Window {
                             anchors.centerIn: parent
 
                             radius: 2
-                            color: musicController.playbackStatus === "Playing"
+                            color: islandWindow.musicPlaying
                                    ? "#eeeeee" : "#777777"
 
                             SequentialAnimation on height {
-                                running: musicController.playbackStatus === "Playing"
+                                running: islandWindow.musicPlaying
                                 loops: Animation.Infinite
 
                                 NumberAnimation {
@@ -179,273 +183,282 @@ Window {
 
             spacing: 8
 
-            // Album artwork and track information
-            Row {
+            // Music player
+            Column {
+                id: musicPlayer
+
                 width: parent.width
-                height: 60
-
-                spacing: 13
-
-                Rectangle {
-                    width: 60
-                    height: 60
-
-                    radius: 12
-                    color: "#25262a"
-
-                    clip: true
-
-                    Image {
-                        anchors.fill: parent
-
-                        source: musicController.artUrl
-
-                        visible: musicController.artUrl.length > 0
-
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-
-                        text: "♫"
-
-                        color: "#ffffff"
-                        font.pixelSize: 27
-
-                        visible: musicController.artUrl.length === 0
-                    }
-                }
-
-                Column {
-                    width: parent.width - 73
-
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    spacing: 5
-
-                    Text {
-                        width: parent.width
-
-                        text: musicController.title.length > 0
-                              ? musicController.title
-                              : "Nenhuma música"
-
-                        color: "#ffffff"
-
-                        font.pixelSize: 14
-                        font.bold: true
-
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        width: parent.width
-
-                        text: musicController.artist.length > 0
-                              ? musicController.artist
-                              : "Artista desconhecido"
-
-                        color: "#999a9e"
-
-                        font.pixelSize: 11
-
-                        elide: Text.ElideRight
-                    }
-                }
-            }
-
-            // Playback controls
-            Row {
-                width: parent.width
-                height: 25
-
-                spacing: 22
-
-                Item {
-                    width: 25
-                    height: 25
-
-                    Text {
-                        anchors.centerIn: parent
-
-                        text: "◀"
-
-                        color: musicController.canGoPrevious
-                               ? "#dddddd" : "#55565a"
-
-                        font.pixelSize: 13
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-
-                        enabled: musicController.canGoPrevious
-
-                        onClicked: musicController.previous()
-                    }
-                }
-
-                Item {
-                    width: 28
-                    height: 25
-
-                    Text {
-                        anchors.centerIn: parent
-
-                        text: musicController.playbackStatus === "Playing"
-                              ? "Ⅱ" : "▶"
-
-                        color: "#ffffff"
-
-                        font.pixelSize: 17
-                        font.bold: true
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-
-                        enabled: musicController.hasPlayer
-
-                        onClicked: musicController.togglePlayback()
-                    }
-                }
-
-                Item {
-                    width: 25
-                    height: 25
-
-                    Text {
-                        anchors.centerIn: parent
-
-                        text: "▶|"
-
-                        color: musicController.canGoNext
-                               ? "#dddddd" : "#55565a"
-
-                        font.pixelSize: 13
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-
-                        enabled: musicController.canGoNext
-
-                        onClicked: musicController.next()
-                    }
-                }
-
-                Text {
-                    text: musicController.hasPlayer
-                          ? musicController.playbackStatus
-                          : "Inativo"
-
-                    color: "#77797d"
-
-                    font.pixelSize: 10
-
-                    height: 25
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                Item {
-                    width: 20
-                    height: 25
-
-                    Text {
-                        anchors.centerIn: parent
-
-                        text: "×"
-
-                        color: "#888888"
-
-                        font.pixelSize: 20
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-
-                        onClicked: islandWindow.expanded = false
-                    }
-                }
-            }
-
-            // Playback progress
-            Row {
-                width: parent.width
-                height: 12
-
                 spacing: 8
 
-                Text {
-                    text: formatTime(musicController.position)
+                visible: islandWindow.musicPlaying
 
-                    color: "#888888"
-                    font.pixelSize: 9
+                // Album artwork and track information
+                Row {
+                    width: parent.width
+                    height: 60
 
-                    height: 12
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                Rectangle {
-                    id: progressBar
-
-                    width: parent.width - 85
-                    height: 3
-
-                    radius: 3
-                    color: "#393a3e"
-
-                    y: (parent.height - height) / 2
+                    spacing: 13
 
                     Rectangle {
-                        width: musicController.duration > 0
-                               ? progressBar.width *
-                                 Math.max(0, Math.min(1,
-                                     musicController.position /
-                                     musicController.duration))
-                               : 0
+                        width: 60
+                        height: 60
 
-                        height: parent.height
+                        radius: 12
+                        color: "#25262a"
 
-                        radius: 3
-                        color: "#eeeeee"
+                        clip: true
+
+                        Image {
+                            anchors.fill: parent
+
+                            source: musicController.artUrl
+
+                            visible: musicController.artUrl.length > 0
+
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+
+                            text: "♫"
+
+                            color: "#ffffff"
+                            font.pixelSize: 27
+
+                            visible: musicController.artUrl.length === 0
+                        }
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
+                    Column {
+                        width: parent.width - 73
 
-                        enabled: musicController.canSeek
+                        anchors.verticalCenter: parent.verticalCenter
 
-                        onClicked: function(mouse) {
-                            if (musicController.duration > 0) {
-                                const percentage = Math.max(
-                                    0,
-                                    Math.min(1, mouse.x / width)
-                                )
+                        spacing: 5
 
-                                musicController.seek(
-                                    percentage * musicController.duration
-                                )
-                            }
+                        Text {
+                            width: parent.width
+
+                            text: musicController.title.length > 0
+                                  ? musicController.title
+                                  : "Reproduzindo áudio"
+
+                            color: "#ffffff"
+
+                            font.pixelSize: 14
+                            font.bold: true
+
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            width: parent.width
+
+                            text: musicController.artist.length > 0
+                                  ? musicController.artist
+                                  : "Artista desconhecido"
+
+                            color: "#999a9e"
+
+                            font.pixelSize: 11
+
+                            elide: Text.ElideRight
                         }
                     }
                 }
 
+                // Playback controls
+                Row {
+                    width: parent.width
+                    height: 25
+
+                    spacing: 22
+
+                    Item {
+                        width: 25
+                        height: 25
+
+                        Text {
+                            anchors.centerIn: parent
+
+                            text: "◀"
+
+                            color: musicController.canGoPrevious
+                                   ? "#dddddd" : "#55565a"
+
+                            font.pixelSize: 13
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+
+                            enabled: musicController.canGoPrevious
+
+                            onClicked: musicController.previous()
+                        }
+                    }
+
+                    Item {
+                        width: 28
+                        height: 25
+
+                        Text {
+                            anchors.centerIn: parent
+
+                            text: "Ⅱ"
+
+                            color: "#ffffff"
+
+                            font.pixelSize: 17
+                            font.bold: true
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+
+                            enabled: musicController.hasPlayer
+
+                            onClicked: musicController.togglePlayback()
+                        }
+                    }
+
+                    Item {
+                        width: 25
+                        height: 25
+
+                        Text {
+                            anchors.centerIn: parent
+
+                            text: "▶|"
+
+                            color: musicController.canGoNext
+                                   ? "#dddddd" : "#55565a"
+
+                            font.pixelSize: 13
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+
+                            enabled: musicController.canGoNext
+
+                            onClicked: musicController.next()
+                        }
+                    }
+
+                    Text {
+                        text: "Playing"
+
+                        color: "#77797d"
+
+                        font.pixelSize: 10
+
+                        height: 25
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                // Playback progress
+                Row {
+                    width: parent.width
+                    height: 12
+
+                    spacing: 8
+
+                    Text {
+                        text: formatTime(musicController.position)
+
+                        color: "#888888"
+                        font.pixelSize: 9
+
+                        height: 12
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Rectangle {
+                        id: progressBar
+
+                        width: parent.width - 85
+                        height: 3
+
+                        radius: 3
+                        color: "#393a3e"
+
+                        y: (parent.height - height) / 2
+
+                        Rectangle {
+                            width: musicController.duration > 0
+                                   ? progressBar.width *
+                                     Math.max(0, Math.min(1,
+                                         musicController.position /
+                                         musicController.duration))
+                                   : 0
+
+                            height: parent.height
+
+                            radius: 3
+                            color: "#eeeeee"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+
+                            enabled: musicController.canSeek
+
+                            onClicked: function(mouse) {
+                                if (musicController.duration > 0) {
+                                    const percentage = Math.max(
+                                        0,
+                                        Math.min(1, mouse.x / width)
+                                    )
+
+                                    musicController.seek(
+                                        percentage * musicController.duration
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: formatTime(musicController.duration)
+
+                        color: "#888888"
+                        font.pixelSize: 9
+
+                        height: 12
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+
+            // Close button
+            Item {
+                width: 20
+                height: 20
+
+                anchors.right: parent.right
+
                 Text {
-                    text: formatTime(musicController.duration)
+                    anchors.centerIn: parent
+
+                    text: "×"
 
                     color: "#888888"
-                    font.pixelSize: 9
+                    font.pixelSize: 20
+                }
 
-                    height: 12
-                    verticalAlignment: Text.AlignVCenter
+                MouseArea {
+                    anchors.fill: parent
+
+                    onClicked: islandWindow.expanded = false
                 }
             }
         }
 
-        // Toggle expansion by clicking empty areas
+        // Toggle expansion
         TapHandler {
             id: islandTapHandler
 
