@@ -5,13 +5,13 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QWindow>
+#include <QScreen>
+#include <QMargins>
 
 #ifdef HAS_LAYERSHELLQT
 #include <LayerShellQt/Shell>
 #include <LayerShellQt/Window>
 #include <QQuickWindow>
-#include <QScreen>
-#include <QMargins>
 #endif
 
 #include "integrations/music/MusicController.h"
@@ -21,6 +21,7 @@
 int main(int argc, char *argv[])
 {
 #ifdef HAS_LAYERSHELLQT
+    // Enable LayerShellQt before creating the application.
     LayerShellQt::Shell::useLayerShell();
 #endif
 
@@ -38,9 +39,17 @@ int main(int argc, char *argv[])
 
     QQmlContext *context = engine.rootContext();
 
-    context->setContextProperty("musicController", &musicController);
-    context->setContextProperty("shortcutModel", &shortcutModel);
-    context->setContextProperty("shortcutManager", &shortcutManager);
+    context->setContextProperty(
+        "musicController",
+        &musicController);
+
+    context->setContextProperty(
+        "shortcutModel",
+        &shortcutModel);
+
+    context->setContextProperty(
+        "shortcutManager",
+        &shortcutManager);
 
     QObject::connect(
         &engine,
@@ -79,6 +88,9 @@ int main(int argc, char *argv[])
         return -1;
     }
 
+    // Keep the window hidden until LayerShellQt is configured.
+    quickWindow->setVisible(false);
+
     LayerShellQt::Window *layerWindow =
         LayerShellQt::Window::get(quickWindow);
 
@@ -88,63 +100,67 @@ int main(int argc, char *argv[])
         return -1;
     }
 
+    // Place the transparent surface above normal windows.
     layerWindow->setLayer(
         LayerShellQt::Window::LayerTop);
 
+    // Anchor the surface to all four edges of the monitor.
     LayerShellQt::Window::Anchors anchors;
 
-    anchors.setFlag(LayerShellQt::Window::AnchorTop);
-    anchors.setFlag(LayerShellQt::Window::AnchorLeft);
+    anchors.setFlag(
+        LayerShellQt::Window::AnchorTop);
+
+    anchors.setFlag(
+        LayerShellQt::Window::AnchorBottom);
+
+    anchors.setFlag(
+        LayerShellQt::Window::AnchorLeft);
+
+    anchors.setFlag(
+        LayerShellQt::Window::AnchorRight);
 
     layerWindow->setAnchors(anchors);
 
-    layerWindow->setKeyboardInteractivity(
-        LayerShellQt::Window::KeyboardInteractivityOnDemand);
+    // The surface must not reserve desktop space.
+    layerWindow->setExclusiveZone(0);
 
+    // Do not capture keyboard focus.
+    layerWindow->setKeyboardInteractivity(
+        LayerShellQt::Window::KeyboardInteractivityNone);
+
+    // Identify the layer-shell surface.
     layerWindow->setScope("dynamic-island");
 
-    const auto updateMargins = [quickWindow, layerWindow]()
+    // No margins: the surface occupies the complete output.
+    layerWindow->setMargins(
+        QMargins(0, 0, 0, 0));
+
+    QScreen *screen = quickWindow->screen();
+
+    if (!screen)
     {
-        QScreen *screen = quickWindow->screen();
+        qCritical() << "Could not determine the target screen.";
+        return -1;
+    }
 
-        if (!screen)
-        {
-            return;
-        }
+    qInfo() << "LayerShell configured:"
+            << "screen =" << screen->geometry()
+            << "anchors = top, bottom, left, right";
 
-        const int screenWidth = screen->geometry().width();
+    // Show only after the layer-shell configuration is complete.
+    quickWindow->setVisible(true);
 
-        const int leftMargin = qMax(
-            0,
-            (screenWidth - quickWindow->width()) / 2);
+#else
 
-        layerWindow->setMargins(
-            QMargins(leftMargin, 8, 0, 0));
-    };
+    qWarning()
+        << "LayerShellQt is unavailable. "
+        << "Starting with a regular window.";
 
-    QObject::connect(
-        quickWindow,
-        &QWindow::widthChanged,
-        &app,
-        [updateMargins](int)
-        {
-            updateMargins();
-        });
-
-    QObject::connect(
-        quickWindow,
-        &QWindow::screenChanged,
-        &app,
-        [updateMargins](QScreen *)
-        {
-            updateMargins();
-        });
-
-    updateMargins();
+    rootWindow->setVisible(true);
 
 #endif
 
-    rootWindow->setVisible(true);
+    qInfo() << "Dynamic Island started.";
 
     return app.exec();
 }

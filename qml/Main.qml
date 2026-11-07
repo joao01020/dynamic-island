@@ -5,13 +5,14 @@ import QtQuick.Window
 Window {
     id: islandWindow
 
-    width: 450
-    height: 600
+    // The transparent surface covers the entire screen.
+    width: Screen.width
+    height: Screen.height
 
-    x: (Screen.width - width) / 2
-    y: Screen.virtualY + 8
+    x: Screen.virtualX
+    y: Screen.virtualY
 
-    visible: true
+    visible: false
     color: "transparent"
 
     flags: Qt.FramelessWindowHint |
@@ -40,8 +41,16 @@ Window {
                 ? (islandWindow.musicPlaying ? 235 : 125)
                 : 38
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 4
+        // Keep the island centered around its horizontal position.
+        property real centerX: islandWindow.width / 2
+        property real positionY: 8
+
+        x: centerX - width / 2
+        y: positionY
+
+        // Drag starting coordinates.
+        property real dragStartCenterX: 0
+        property real dragStartY: 0
 
         radius: islandWindow.expanded ? 25 : 22
 
@@ -51,6 +60,54 @@ Window {
         border.color: "#38393d"
 
         clip: true
+
+        // Drag handler
+        DragHandler {
+            id: islandDragHandler
+
+            target: null
+            acceptedButtons: Qt.LeftButton
+
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
+
+            onActiveChanged: {
+                if (active) {
+                    island.dragStartCenterX = island.centerX
+                    island.dragStartY = island.positionY
+                }
+            }
+
+            onTranslationChanged: {
+                if (!active)
+                    return
+
+                const halfWidth = island.width / 2
+
+                const minCenterX = halfWidth
+                const maxCenterX = islandWindow.width - halfWidth
+
+                const maxY = Math.max(
+                    0,
+                    islandWindow.height - island.height
+                )
+
+                island.centerX = Math.max(
+                    minCenterX,
+                    Math.min(
+                        maxCenterX,
+                        island.dragStartCenterX + translation.x
+                    )
+                )
+
+                island.positionY = Math.max(
+                    0,
+                    Math.min(
+                        maxY,
+                        island.dragStartY + translation.y
+                    )
+                )
+            }
+        }
 
         Behavior on width {
             NumberAnimation {
@@ -104,6 +161,7 @@ Window {
             z: 1
 
             acceptedButtons: Qt.LeftButton
+            preventStealing: false
 
             onClicked: {
                 islandWindow.expanded = !islandWindow.expanded
@@ -586,13 +644,13 @@ Window {
         }
     }
 
-    // Shortcut popup
+    // Shortcut popup follows the island.
     ShortcutPopup {
         id: shortcutPopup
 
         manager: shortcutManager
 
-        x: (islandWindow.width - width) / 2
+        x: island.x + (island.width - width) / 2
         y: island.y + island.height + 12
     }
 }
