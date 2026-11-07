@@ -1,4 +1,3 @@
-
 import QtQuick
 import QtQuick.Window
 
@@ -6,7 +5,7 @@ Window {
     id: islandWindow
 
     width: 450
-    height: 170
+    height: 600
 
     x: (Screen.width - width) / 2
     y: Screen.virtualY + 8
@@ -19,8 +18,8 @@ Window {
            Qt.Tool
 
     property bool expanded: false
+    property bool suppressIslandTap: false
 
-    // Music visibility
     readonly property bool musicPlaying:
         musicController.playbackStatus === "Playing"
 
@@ -32,11 +31,20 @@ Window {
         return minutes + ":" + remaining.toString().padStart(2, "0")
     }
 
+    function releaseIslandTap() {
+    Qt.callLater(function() {
+        islandWindow.suppressIslandTap = false
+        })
+    }
+
     Rectangle {
         id: island
 
         width: islandWindow.expanded ? 430 : 280
-        height: islandWindow.expanded ? 145 : 38
+
+        height: islandWindow.expanded
+                ? (islandWindow.musicPlaying ? 235 : 125)
+                : 38
 
         anchors.horizontalCenter: parent.horizontalCenter
         y: 4
@@ -77,9 +85,20 @@ Window {
             radius: parent.radius
 
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#242528" }
-                GradientStop { position: 0.45; color: "#151619" }
-                GradientStop { position: 1.0; color: "#090a0c" }
+                GradientStop {
+                    position: 0.0
+                    color: "#242528"
+                }
+
+                GradientStop {
+                    position: 0.45
+                    color: "#151619"
+                }
+
+                GradientStop {
+                    position: 1.0
+                    color: "#090a0c"
+                }
             }
         }
 
@@ -107,17 +126,20 @@ Window {
             }
         }
 
-        // Compact waveform mode
+        // Compact content
         Item {
             id: compactContent
 
             anchors.fill: parent
+
             visible: !islandWindow.expanded
 
+            // Audio waveform
             Row {
                 anchors.left: parent.left
                 anchors.leftMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
+
                 spacing: 4
 
                 Repeater {
@@ -132,16 +154,16 @@ Window {
                         property int barIndex: index
 
                         Rectangle {
-                            id: waveBar
-
                             width: 4
                             height: 5
 
                             anchors.centerIn: parent
 
                             radius: 2
+
                             color: islandWindow.musicPlaying
-                                   ? "#eeeeee" : "#777777"
+                                   ? "#eeeeee"
+                                   : "#777777"
 
                             SequentialAnimation on height {
                                 running: islandWindow.musicPlaying
@@ -170,24 +192,78 @@ Window {
                     }
                 }
             }
+
+            // Compact shortcuts
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+
+                spacing: 6
+
+                Repeater {
+                    model: Math.min(shortcutModel.count, 2)
+
+                    delegate: ShortcutButton {
+                        width: 30
+                        height: 30
+
+                        label: shortcutModel.get(index).name
+                        icon: shortcutModel.get(index).icon
+
+                        onInteractionStarted: {
+                            islandWindow.suppressIslandTap = true
+                        }
+
+                        onClicked: {
+                            // Shortcut opening will be implemented later.
+                            islandWindow.releaseIslandTap()
+                            shortcutManager.openShortcut(index)
+                        }
+                    }
+                }
+
+                // Add shortcut
+                ShortcutButton {
+                    width: 30
+                    height: 30
+
+                    visible: shortcutModel.count < 2
+
+                    label: "Adicionar atalho"
+                    icon: "+"
+
+                    onInteractionStarted: {
+                        islandWindow.suppressIslandTap = true
+                    }
+
+                    onClicked: {
+                        islandWindow.expanded = true
+                        shortcutPopup.opened = true
+
+                        islandWindow.releaseIslandTap()
+                    }
+                }
+            }
         }
 
-        // Expanded mode
+        // Expanded content
         Column {
             id: expandedContent
-
-            visible: islandWindow.expanded
 
             anchors.fill: parent
             anchors.margins: 15
 
             spacing: 8
 
+            visible: islandWindow.expanded
+
             // Music player
             Column {
                 id: musicPlayer
 
                 width: parent.width
+
                 spacing: 8
 
                 visible: islandWindow.musicPlaying
@@ -286,7 +362,8 @@ Window {
                             text: "◀"
 
                             color: musicController.canGoPrevious
-                                   ? "#dddddd" : "#55565a"
+                                   ? "#dddddd"
+                                   : "#55565a"
 
                             font.pixelSize: 13
                         }
@@ -307,7 +384,9 @@ Window {
                         Text {
                             anchors.centerIn: parent
 
-                            text: "Ⅱ"
+                            text: musicController.playbackStatus === "Playing"
+                                  ? "Ⅱ"
+                                  : "▶"
 
                             color: "#ffffff"
 
@@ -334,7 +413,8 @@ Window {
                             text: "▶|"
 
                             color: musicController.canGoNext
-                                   ? "#dddddd" : "#55565a"
+                                   ? "#dddddd"
+                                   : "#55565a"
 
                             font.pixelSize: 13
                         }
@@ -349,13 +429,14 @@ Window {
                     }
 
                     Text {
-                        text: "Playing"
+                        text: musicController.playbackStatus
 
                         color: "#77797d"
 
                         font.pixelSize: 10
 
                         height: 25
+
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -374,6 +455,7 @@ Window {
                         font.pixelSize: 9
 
                         height: 12
+
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -391,9 +473,14 @@ Window {
                         Rectangle {
                             width: musicController.duration > 0
                                    ? progressBar.width *
-                                     Math.max(0, Math.min(1,
-                                         musicController.position /
-                                         musicController.duration))
+                                     Math.max(
+                                         0,
+                                         Math.min(
+                                             1,
+                                             musicController.position /
+                                             musicController.duration
+                                         )
+                                     )
                                    : 0
 
                             height: parent.height
@@ -429,7 +516,55 @@ Window {
                         font.pixelSize: 9
 
                         height: 12
+
                         verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+
+            // Expanded shortcuts
+            Row {
+                width: parent.width
+
+                spacing: 8
+
+                Repeater {
+                    model: shortcutModel
+
+                    delegate: ShortcutButton {
+                        width: 36
+                        height: 36
+
+                        label: shortcutModel.get(index).name
+                        icon: shortcutModel.get(index).icon
+
+                        onInteractionStarted: {
+                            islandWindow.suppressIslandTap = true
+                        }
+
+                        onClicked: {
+                            // Shortcut opening will be implemented later.
+                            islandWindow.releaseIslandTap()
+                        }
+                    }
+                }
+
+                // Add shortcut
+                ShortcutButton {
+                    width: 36
+                    height: 36
+
+                    label: "Adicionar atalho"
+                    icon: "+"
+
+                    onInteractionStarted: {
+                        islandWindow.suppressIslandTap = true
+                    }
+
+                    onClicked: {
+                        shortcutPopup.opened = true
+
+                        islandWindow.releaseIslandTap()
                     }
                 }
             }
@@ -453,18 +588,38 @@ Window {
                 MouseArea {
                     anchors.fill: parent
 
-                    onClicked: islandWindow.expanded = false
+                    onPressed: {
+                        islandWindow.suppressIslandTap = true
+                    }
+
+                    onClicked: {
+                        islandWindow.expanded = false
+                        islandWindow.releaseIslandTap()
+                    }
                 }
             }
         }
 
-        // Toggle expansion
+        // Toggle expansion and collapse
         TapHandler {
             id: islandTapHandler
 
             onTapped: {
+                if (islandWindow.suppressIslandTap)
+                    return
+
                 islandWindow.expanded = !islandWindow.expanded
             }
         }
+    }
+
+    // Shortcut popup
+    ShortcutPopup {
+        id: shortcutPopup
+
+        manager: shortcutManager
+
+        x: (islandWindow.width - width) / 2
+        y: island.y + island.height + 12
     }
 }

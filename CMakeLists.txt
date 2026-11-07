@@ -27,8 +27,16 @@ qt_standard_project_setup()
 qt_add_executable(DynamicIslandApp
     src/main.cpp
 
+    # Music integration
     src/integrations/music/MusicController.cpp
     src/integrations/music/MusicController.h
+
+    # Shortcut integration
+    src/integrations/shortcuts/ShortcutModel.cpp
+    src/integrations/shortcuts/ShortcutModel.h
+
+    src/integrations/shortcuts/ShortcutManager.cpp
+    src/integrations/shortcuts/ShortcutManager.h
 )
 
 qt_add_qml_module(DynamicIslandApp
@@ -37,6 +45,10 @@ qt_add_qml_module(DynamicIslandApp
 
     QML_FILES
         qml/Main.qml
+
+        # Shortcut components
+        qml/components/shortcuts/ShortcutButton.qml
+        qml/components/shortcuts/ShortcutPopup.qml
 )
 
 target_link_libraries(DynamicIslandApp
