@@ -53,31 +53,30 @@ public:
 
         QRegion inputRegion;
 
-        const int islandLeft = qFloor(islandX) - 2;
-        const int islandTop = qFloor(islandY) - 2;
-        const int islandRight = qCeil(islandX + islandWidth) + 2;
-        const int islandBottom = qCeil(islandY + islandHeight) + 2;
-
-        inputRegion += QRect(
-            islandLeft,
-            islandTop,
-            islandRight - islandLeft,
-            islandBottom - islandTop);
-
-        if (popupVisible && popupWidth > 0 && popupHeight > 0)
+        // Only the island receives mouse events.
+        if (islandWidth > 0 && islandHeight > 0)
         {
-            const int popupLeft = qFloor(popupX) - 2;
-            const int popupTop = qFloor(popupY) - 2;
-            const int popupRight = qCeil(popupX + popupWidth) + 2;
-            const int popupBottom = qCeil(popupY + popupHeight) + 2;
-
             inputRegion += QRect(
-                popupLeft,
-                popupTop,
-                popupRight - popupLeft,
-                popupBottom - popupTop);
+                qFloor(islandX),
+                qFloor(islandY),
+                qCeil(islandWidth),
+                qCeil(islandHeight));
         }
 
+        // Add the popup only while it is open.
+        if (popupVisible &&
+            popupWidth > 0 &&
+            popupHeight > 0)
+        {
+
+            inputRegion += QRect(
+                qFloor(popupX),
+                qFloor(popupY),
+                qCeil(popupWidth),
+                qCeil(popupHeight));
+        }
+
+        // Apply the input mask to the actual window.
         m_quickWindow->setMask(inputRegion);
     }
 

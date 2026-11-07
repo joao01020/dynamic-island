@@ -32,22 +32,27 @@ Window {
     }
 
     // Update the clickable region of the full-screen surface.
-    function updateInputRegion() {
-        if (typeof layerShellController === "undefined")
-            return
+    
+function updateInputRegion() {
+    if (typeof layerShellController === "undefined")
+        return
 
-        layerShellController.updateInputRegion(
-            island.x,
-            island.y,
-            island.width,
-            island.height,
-            shortcutPopup.x,
-            shortcutPopup.y,
-            shortcutPopup.width,
-            shortcutPopup.height,
-            shortcutPopup.opened
-        )
-    }
+    if (!islandWindow.visible)
+        return
+
+    layerShellController.updateInputRegion(
+        island.x,
+        island.y,
+        island.width,
+        island.height,
+        shortcutPopup.x,
+        shortcutPopup.y,
+        shortcutPopup.width,
+        shortcutPopup.height,
+        shortcutPopup.opened
+    )
+}
+
 
     Component.onCompleted: {
         Qt.callLater(updateInputRegion)
@@ -150,7 +155,14 @@ Window {
                 )
             }
         }
+        Component.onCompleted: {
+        Qt.callLater(updateInputRegion)
+        }
 
+            onVisibleChanged: {
+            if (visible)
+               Qt.callLater(updateInputRegion)
+        }
         Behavior on width {
             NumberAnimation {
                 duration: 280
