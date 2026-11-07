@@ -109,6 +109,7 @@ bool ShortcutModel::addShortcut(
     endInsertRows();
 
     emit countChanged();
+    emit shortcutsChanged();
 
     return true;
 }
@@ -125,6 +126,7 @@ bool ShortcutModel::removeShortcut(int index)
     endRemoveRows();
 
     emit countChanged();
+    emit shortcutsChanged();
 
     return true;
 }
@@ -158,6 +160,8 @@ bool ShortcutModel::updateShortcut(
         modelIndex,
         {NameRole, TypeRole, TargetRole, IconRole});
 
+    emit shortcutsChanged();
+
     return true;
 }
 
@@ -173,6 +177,7 @@ void ShortcutModel::clear()
     endResetModel();
 
     emit countChanged();
+    emit shortcutsChanged();
 }
 
 const QList<Shortcut> &ShortcutModel::shortcuts() const
@@ -190,4 +195,5 @@ void ShortcutModel::setShortcuts(
     endResetModel();
 
     emit countChanged();
+    emit shortcutsChanged();
 }

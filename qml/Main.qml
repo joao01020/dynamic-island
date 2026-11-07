@@ -5,7 +5,6 @@ import QtQuick.Window
 Window {
     id: islandWindow
 
-    // The transparent surface covers the entire screen.
     width: Screen.width
     height: Screen.height
 
@@ -32,6 +31,28 @@ Window {
         return minutes + ":" + remaining.toString().padStart(2, "0")
     }
 
+    // Update the clickable region of the full-screen surface.
+    function updateInputRegion() {
+        if (typeof layerShellController === "undefined")
+            return
+
+        layerShellController.updateInputRegion(
+            island.x,
+            island.y,
+            island.width,
+            island.height,
+            shortcutPopup.x,
+            shortcutPopup.y,
+            shortcutPopup.width,
+            shortcutPopup.height,
+            shortcutPopup.opened
+        )
+    }
+
+    Component.onCompleted: {
+        Qt.callLater(updateInputRegion)
+    }
+
     Rectangle {
         id: island
 
@@ -41,14 +62,12 @@ Window {
                 ? (islandWindow.musicPlaying ? 235 : 125)
                 : 38
 
-        // Keep the island centered around its horizontal position.
         property real centerX: islandWindow.width / 2
         property real positionY: 8
 
         x: centerX - width / 2
         y: positionY
 
-        // Drag starting coordinates.
         property real dragStartCenterX: 0
         property real dragStartY: 0
 
@@ -61,7 +80,28 @@ Window {
 
         clip: true
 
-        // Drag handler
+        // Refresh the mask after position or size changes.
+        // During dragging, refresh only after the pointer is released.
+        onXChanged: {
+            if (!islandDragHandler.active)
+                Qt.callLater(islandWindow.updateInputRegion)
+        }
+
+        onYChanged: {
+            if (!islandDragHandler.active)
+                Qt.callLater(islandWindow.updateInputRegion)
+        }
+
+        onWidthChanged: {
+            if (!islandDragHandler.active)
+                Qt.callLater(islandWindow.updateInputRegion)
+        }
+
+        onHeightChanged: {
+            if (!islandDragHandler.active)
+                Qt.callLater(islandWindow.updateInputRegion)
+        }
+
         DragHandler {
             id: islandDragHandler
 
@@ -74,6 +114,8 @@ Window {
                 if (active) {
                     island.dragStartCenterX = island.centerX
                     island.dragStartY = island.positionY
+                } else {
+                    Qt.callLater(islandWindow.updateInputRegion)
                 }
             }
 
@@ -130,7 +172,6 @@ Window {
             }
         }
 
-        // Background gradient
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -153,7 +194,6 @@ Window {
             }
         }
 
-        // Background click area
         MouseArea {
             id: backgroundMouseArea
 
@@ -168,7 +208,6 @@ Window {
             }
         }
 
-        // Top reflection
         Rectangle {
             width: parent.width - 30
             height: 1
@@ -182,7 +221,6 @@ Window {
             z: 2
         }
 
-        // Compact content
         Item {
             id: compactContent
 
@@ -191,7 +229,6 @@ Window {
 
             z: 3
 
-            // Audio waveform
             Row {
                 anchors.left: parent.left
                 anchors.leftMargin: 18
@@ -250,7 +287,6 @@ Window {
                 }
             }
 
-            // Compact shortcuts
             Row {
                 anchors.right: parent.right
                 anchors.rightMargin: 12
@@ -277,7 +313,6 @@ Window {
                     }
                 }
 
-                // Add shortcut
                 ShortcutButton {
                     width: 30
                     height: 30
@@ -295,7 +330,6 @@ Window {
             }
         }
 
-        // Expanded content
         Column {
             id: expandedContent
 
@@ -308,7 +342,6 @@ Window {
 
             z: 3
 
-            // Music player
             Column {
                 id: musicPlayer
 
@@ -318,7 +351,6 @@ Window {
 
                 visible: islandWindow.musicPlaying
 
-                // Album artwork and track information
                 Row {
                     width: parent.width
                     height: 60
@@ -395,7 +427,6 @@ Window {
                     }
                 }
 
-                // Playback controls
                 Row {
                     width: parent.width
                     height: 25
@@ -497,7 +528,6 @@ Window {
                     }
                 }
 
-                // Playback progress
                 Row {
                     width: parent.width
                     height: 12
@@ -578,7 +608,6 @@ Window {
                 }
             }
 
-            // Expanded shortcuts
             Row {
                 width: parent.width
 
@@ -603,7 +632,6 @@ Window {
                     }
                 }
 
-                // Add shortcut
                 ShortcutButton {
                     width: 36
                     height: 36
@@ -617,7 +645,6 @@ Window {
                 }
             }
 
-            // Close button
             Item {
                 width: 20
                 height: 20
@@ -644,7 +671,6 @@ Window {
         }
     }
 
-    // Shortcut popup follows the island.
     ShortcutPopup {
         id: shortcutPopup
 
@@ -652,5 +678,13 @@ Window {
 
         x: island.x + (island.width - width) / 2
         y: island.y + island.height + 12
+
+        onOpenedChanged: {
+            Qt.callLater(islandWindow.updateInputRegion)
+        }
+    }
+
+    onExpandedChanged: {
+        Qt.callLater(updateInputRegion)
     }
 }

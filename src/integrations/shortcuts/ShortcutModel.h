@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <QAbstractListModel>
@@ -72,6 +71,7 @@ public:
 
 signals:
     void countChanged();
+    void shortcutsChanged();
 
 private:
     static bool isValidType(const QString &type);

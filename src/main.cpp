@@ -1,27 +1,95 @@
-
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QWindow>
-#include <QScreen>
+#include <QQuickWindow>
 #include <QMargins>
+#include <QRegion>
+#include <QRect>
+#include <QtMath>
 
 #ifdef HAS_LAYERSHELLQT
 #include <LayerShellQt/Shell>
 #include <LayerShellQt/Window>
-#include <QQuickWindow>
 #endif
 
 #include "integrations/music/MusicController.h"
 #include "integrations/shortcuts/ShortcutModel.h"
 #include "integrations/shortcuts/ShortcutManager.h"
+#include "integrations/shortcuts/ShortcutStorage.h"
+
+#ifdef HAS_LAYERSHELLQT
+
+class LayerShellController : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit LayerShellController(QObject *parent = nullptr)
+        : QObject(parent)
+    {
+    }
+
+    void setWindow(QQuickWindow *quickWindow)
+    {
+        m_quickWindow = quickWindow;
+    }
+
+    Q_INVOKABLE void updateInputRegion(
+        qreal islandX,
+        qreal islandY,
+        qreal islandWidth,
+        qreal islandHeight,
+        qreal popupX,
+        qreal popupY,
+        qreal popupWidth,
+        qreal popupHeight,
+        bool popupVisible)
+    {
+        if (!m_quickWindow)
+            return;
+
+        QRegion inputRegion;
+
+        const int islandLeft = qFloor(islandX) - 2;
+        const int islandTop = qFloor(islandY) - 2;
+        const int islandRight = qCeil(islandX + islandWidth) + 2;
+        const int islandBottom = qCeil(islandY + islandHeight) + 2;
+
+        inputRegion += QRect(
+            islandLeft,
+            islandTop,
+            islandRight - islandLeft,
+            islandBottom - islandTop);
+
+        if (popupVisible && popupWidth > 0 && popupHeight > 0)
+        {
+            const int popupLeft = qFloor(popupX) - 2;
+            const int popupTop = qFloor(popupY) - 2;
+            const int popupRight = qCeil(popupX + popupWidth) + 2;
+            const int popupBottom = qCeil(popupY + popupHeight) + 2;
+
+            inputRegion += QRect(
+                popupLeft,
+                popupTop,
+                popupRight - popupLeft,
+                popupBottom - popupTop);
+        }
+
+        m_quickWindow->setMask(inputRegion);
+    }
+
+private:
+    QQuickWindow *m_quickWindow = nullptr;
+};
+
+#endif
 
 int main(int argc, char *argv[])
 {
 #ifdef HAS_LAYERSHELLQT
-    // Enable LayerShellQt before creating the application.
     LayerShellQt::Shell::useLayerShell();
 #endif
 
@@ -29,11 +97,17 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setApplicationName("DynamicIsland");
     QCoreApplication::setApplicationVersion("0.1.0");
+    QCoreApplication::setOrganizationName("DynamicIsland");
 
     MusicController musicController;
 
     ShortcutModel shortcutModel;
+    ShortcutStorage shortcutStorage(&shortcutModel);
     ShortcutManager shortcutManager(&shortcutModel);
+
+#ifdef HAS_LAYERSHELLQT
+    LayerShellController layerShellController;
+#endif
 
     QQmlApplicationEngine engine;
 
@@ -50,6 +124,12 @@ int main(int argc, char *argv[])
     context->setContextProperty(
         "shortcutManager",
         &shortcutManager);
+
+#ifdef HAS_LAYERSHELLQT
+    context->setContextProperty(
+        "layerShellController",
+        &layerShellController);
+#endif
 
     QObject::connect(
         &engine,
@@ -88,7 +168,6 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    // Keep the window hidden until LayerShellQt is configured.
     quickWindow->setVisible(false);
 
     LayerShellQt::Window *layerWindow =
@@ -100,55 +179,30 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    // Place the transparent surface above normal windows.
     layerWindow->setLayer(
         LayerShellQt::Window::LayerTop);
 
-    // Anchor the surface to all four edges of the monitor.
     LayerShellQt::Window::Anchors anchors;
 
-    anchors.setFlag(
-        LayerShellQt::Window::AnchorTop);
-
-    anchors.setFlag(
-        LayerShellQt::Window::AnchorBottom);
-
-    anchors.setFlag(
-        LayerShellQt::Window::AnchorLeft);
-
-    anchors.setFlag(
-        LayerShellQt::Window::AnchorRight);
+    anchors.setFlag(LayerShellQt::Window::AnchorTop);
+    anchors.setFlag(LayerShellQt::Window::AnchorBottom);
+    anchors.setFlag(LayerShellQt::Window::AnchorLeft);
+    anchors.setFlag(LayerShellQt::Window::AnchorRight);
 
     layerWindow->setAnchors(anchors);
-
-    // The surface must not reserve desktop space.
     layerWindow->setExclusiveZone(0);
 
-    // Do not capture keyboard focus.
     layerWindow->setKeyboardInteractivity(
-        LayerShellQt::Window::KeyboardInteractivityNone);
+        LayerShellQt::Window::KeyboardInteractivityOnDemand);
 
-    // Identify the layer-shell surface.
     layerWindow->setScope("dynamic-island");
+    layerWindow->setMargins(QMargins(0, 0, 0, 0));
 
-    // No margins: the surface occupies the complete output.
-    layerWindow->setMargins(
-        QMargins(0, 0, 0, 0));
+    layerShellController.setWindow(quickWindow);
 
-    QScreen *screen = quickWindow->screen();
-
-    if (!screen)
-    {
-        qCritical() << "Could not determine the target screen.";
-        return -1;
-    }
-
-    qInfo() << "LayerShell configured:"
-            << "screen =" << screen->geometry()
-            << "anchors = top, bottom, left, right";
-
-    // Show only after the layer-shell configuration is complete.
     quickWindow->setVisible(true);
+
+    qInfo() << "LayerShell configured successfully.";
 
 #else
 
@@ -164,3 +218,7 @@ int main(int argc, char *argv[])
 
     return app.exec();
 }
+
+#ifdef HAS_LAYERSHELLQT
+#include "main.moc"
+#endif
