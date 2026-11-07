@@ -27,11 +27,9 @@ qt_standard_project_setup()
 qt_add_executable(DynamicIslandApp
     src/main.cpp
 
-    # Music integration
     src/integrations/music/MusicController.cpp
     src/integrations/music/MusicController.h
 
-    # Shortcut integration
     src/integrations/shortcuts/ShortcutModel.cpp
     src/integrations/shortcuts/ShortcutModel.h
 
@@ -45,8 +43,6 @@ qt_add_qml_module(DynamicIslandApp
 
     QML_FILES
         qml/Main.qml
-
-        # Shortcut components
         qml/components/shortcuts/ShortcutButton.qml
         qml/components/shortcuts/ShortcutPopup.qml
 )
@@ -57,6 +53,20 @@ target_link_libraries(DynamicIslandApp
         Qt6::Qml
         Qt6::DBus
 )
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(LayerShellQt REQUIRED CONFIG)
+
+    target_link_libraries(DynamicIslandApp
+        PRIVATE
+            LayerShellQt::Interface
+    )
+
+    target_compile_definitions(DynamicIslandApp
+        PRIVATE
+            HAS_LAYERSHELLQT
+    )
+endif()
 
 set_target_properties(DynamicIslandApp PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"

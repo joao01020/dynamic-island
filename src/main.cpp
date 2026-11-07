@@ -38,17 +38,9 @@ int main(int argc, char *argv[])
 
     QQmlContext *context = engine.rootContext();
 
-    context->setContextProperty(
-        "musicController",
-        &musicController);
-
-    context->setContextProperty(
-        "shortcutModel",
-        &shortcutModel);
-
-    context->setContextProperty(
-        "shortcutManager",
-        &shortcutManager);
+    context->setContextProperty("musicController", &musicController);
+    context->setContextProperty("shortcutModel", &shortcutModel);
+    context->setContextProperty("shortcutManager", &shortcutManager);
 
     QObject::connect(
         &engine,
@@ -78,6 +70,7 @@ int main(int argc, char *argv[])
     }
 
 #ifdef HAS_LAYERSHELLQT
+
     auto *quickWindow = qobject_cast<QQuickWindow *>(rootWindow);
 
     if (!quickWindow)
@@ -98,12 +91,15 @@ int main(int argc, char *argv[])
     layerWindow->setLayer(
         LayerShellQt::Window::LayerTop);
 
-    layerWindow->setAnchors(
-        LayerShellQt::Window::AnchorTop |
-        LayerShellQt::Window::AnchorLeft);
+    LayerShellQt::Window::Anchors anchors;
+
+    anchors.setFlag(LayerShellQt::Window::AnchorTop);
+    anchors.setFlag(LayerShellQt::Window::AnchorLeft);
+
+    layerWindow->setAnchors(anchors);
 
     layerWindow->setKeyboardInteractivity(
-        LayerShellQt::Window::KeyboardInteractivityNone);
+        LayerShellQt::Window::KeyboardInteractivityOnDemand);
 
     layerWindow->setScope("dynamic-island");
 
@@ -144,35 +140,8 @@ int main(int argc, char *argv[])
             updateMargins();
         });
 
-    QObject::connect(
-        quickWindow,
-        &QObject::destroyed,
-        &app,
-        []()
-        {
-            qDebug() << "Dynamic Island window destroyed.";
-        });
-
-    const auto updateKeyboardInteractivity =
-        [quickWindow, layerWindow]()
-    {
-        const bool popupOpen =
-            quickWindow->property("popupOpen").toBool();
-
-        layerWindow->setKeyboardInteractivity(
-            popupOpen
-                ? LayerShellQt::Window::KeyboardInteractivityOnDemand
-                : LayerShellQt::Window::KeyboardInteractivityNone);
-    };
-
-    QObject::connect(
-        quickWindow,
-        SIGNAL(popupOpenChanged()),
-        &app,
-        updateKeyboardInteractivity);
-
     updateMargins();
-    updateKeyboardInteractivity();
+
 #endif
 
     rootWindow->setVisible(true);

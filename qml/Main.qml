@@ -1,3 +1,4 @@
+
 import QtQuick
 import QtQuick.Window
 
@@ -18,7 +19,6 @@ Window {
            Qt.Tool
 
     property bool expanded: false
-    property bool suppressIslandTap: false
 
     readonly property bool musicPlaying:
         musicController.playbackStatus === "Playing"
@@ -29,12 +29,6 @@ Window {
         const remaining = value % 60
 
         return minutes + ":" + remaining.toString().padStart(2, "0")
-    }
-
-    function releaseIslandTap() {
-    Qt.callLater(function() {
-        islandWindow.suppressIslandTap = false
-        })
     }
 
     Rectangle {
@@ -102,6 +96,20 @@ Window {
             }
         }
 
+        // Background click area
+        MouseArea {
+            id: backgroundMouseArea
+
+            anchors.fill: parent
+            z: 1
+
+            acceptedButtons: Qt.LeftButton
+
+            onClicked: {
+                islandWindow.expanded = !islandWindow.expanded
+            }
+        }
+
         // Top reflection
         Rectangle {
             width: parent.width - 30
@@ -112,18 +120,8 @@ Window {
 
             color: "#65ffffff"
             opacity: 0.35
-        }
 
-        // Window dragging
-        DragHandler {
-            id: dragHandler
-
-            target: null
-
-            onActiveChanged: {
-                if (active)
-                    islandWindow.startSystemMove()
-            }
+            z: 2
         }
 
         // Compact content
@@ -131,8 +129,9 @@ Window {
             id: compactContent
 
             anchors.fill: parent
-
             visible: !islandWindow.expanded
+
+            z: 3
 
             // Audio waveform
             Row {
@@ -211,14 +210,11 @@ Window {
                         label: shortcutModel.get(index).name
                         icon: shortcutModel.get(index).icon
 
-                        onInteractionStarted: {
-                            islandWindow.suppressIslandTap = true
-                        }
-
                         onClicked: {
-                            // Shortcut opening will be implemented later.
-                            islandWindow.releaseIslandTap()
-                            shortcutManager.openShortcut(index)
+                            const opened = shortcutManager.openShortcut(index)
+
+                            if (!opened)
+                                console.warn("Could not open shortcut:", index)
                         }
                     }
                 }
@@ -233,15 +229,9 @@ Window {
                     label: "Adicionar atalho"
                     icon: "+"
 
-                    onInteractionStarted: {
-                        islandWindow.suppressIslandTap = true
-                    }
-
                     onClicked: {
                         islandWindow.expanded = true
                         shortcutPopup.opened = true
-
-                        islandWindow.releaseIslandTap()
                     }
                 }
             }
@@ -257,6 +247,8 @@ Window {
             spacing: 8
 
             visible: islandWindow.expanded
+
+            z: 3
 
             // Music player
             Column {
@@ -373,7 +365,9 @@ Window {
 
                             enabled: musicController.canGoPrevious
 
-                            onClicked: musicController.previous()
+                            onClicked: {
+                                musicController.previous()
+                            }
                         }
                     }
 
@@ -399,7 +393,9 @@ Window {
 
                             enabled: musicController.hasPlayer
 
-                            onClicked: musicController.togglePlayback()
+                            onClicked: {
+                                musicController.togglePlayback()
+                            }
                         }
                     }
 
@@ -424,7 +420,9 @@ Window {
 
                             enabled: musicController.canGoNext
 
-                            onClicked: musicController.next()
+                            onClicked: {
+                                musicController.next()
+                            }
                         }
                     }
 
@@ -538,13 +536,11 @@ Window {
                         label: shortcutModel.get(index).name
                         icon: shortcutModel.get(index).icon
 
-                        onInteractionStarted: {
-                            islandWindow.suppressIslandTap = true
-                        }
-
                         onClicked: {
-                            // Shortcut opening will be implemented later.
-                            islandWindow.releaseIslandTap()
+                            const opened = shortcutManager.openShortcut(index)
+
+                            if (!opened)
+                                console.warn("Could not open shortcut:", index)
                         }
                     }
                 }
@@ -557,14 +553,8 @@ Window {
                     label: "Adicionar atalho"
                     icon: "+"
 
-                    onInteractionStarted: {
-                        islandWindow.suppressIslandTap = true
-                    }
-
                     onClicked: {
                         shortcutPopup.opened = true
-
-                        islandWindow.releaseIslandTap()
                     }
                 }
             }
@@ -588,27 +578,10 @@ Window {
                 MouseArea {
                     anchors.fill: parent
 
-                    onPressed: {
-                        islandWindow.suppressIslandTap = true
-                    }
-
                     onClicked: {
                         islandWindow.expanded = false
-                        islandWindow.releaseIslandTap()
                     }
                 }
-            }
-        }
-
-        // Toggle expansion and collapse
-        TapHandler {
-            id: islandTapHandler
-
-            onTapped: {
-                if (islandWindow.suppressIslandTap)
-                    return
-
-                islandWindow.expanded = !islandWindow.expanded
             }
         }
     }
