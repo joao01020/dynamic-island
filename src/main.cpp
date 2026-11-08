@@ -1,3 +1,4 @@
+
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -16,6 +17,7 @@
 #endif
 
 #include "integrations/music/MusicController.h"
+#include "integrations/volume/VolumeController.h"
 #include "integrations/shortcuts/ShortcutModel.h"
 #include "integrations/shortcuts/ShortcutManager.h"
 #include "integrations/shortcuts/ShortcutStorage.h"
@@ -68,7 +70,6 @@ public:
             popupWidth > 0 &&
             popupHeight > 0)
         {
-
             inputRegion += QRect(
                 qFloor(popupX),
                 qFloor(popupY),
@@ -99,6 +100,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName("DynamicIsland");
 
     MusicController musicController;
+    VolumeController volumeController;
 
     ShortcutModel shortcutModel;
     ShortcutStorage shortcutStorage(&shortcutModel);
@@ -115,6 +117,10 @@ int main(int argc, char *argv[])
     context->setContextProperty(
         "musicController",
         &musicController);
+
+    context->setContextProperty(
+        "volumeController",
+        &volumeController);
 
     context->setContextProperty(
         "shortcutModel",

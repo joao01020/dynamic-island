@@ -31,28 +31,25 @@ Window {
         return minutes + ":" + remaining.toString().padStart(2, "0")
     }
 
-    // Update the clickable region of the full-screen surface.
-    
-function updateInputRegion() {
-    if (typeof layerShellController === "undefined")
-        return
+    function updateInputRegion() {
+        if (typeof layerShellController === "undefined")
+            return
 
-    if (!islandWindow.visible)
-        return
+        if (!islandWindow.visible)
+            return
 
-    layerShellController.updateInputRegion(
-        island.x,
-        island.y,
-        island.width,
-        island.height,
-        shortcutPopup.x,
-        shortcutPopup.y,
-        shortcutPopup.width,
-        shortcutPopup.height,
-        shortcutPopup.opened
-    )
-}
-
+        layerShellController.updateInputRegion(
+            island.x,
+            island.y,
+            island.width,
+            island.height,
+            shortcutPopup.x,
+            shortcutPopup.y,
+            shortcutPopup.width,
+            shortcutPopup.height,
+            shortcutPopup.opened
+        )
+    }
 
     Component.onCompleted: {
         Qt.callLater(updateInputRegion)
@@ -64,7 +61,7 @@ function updateInputRegion() {
         width: islandWindow.expanded ? 430 : 280
 
         height: islandWindow.expanded
-                ? (islandWindow.musicPlaying ? 235 : 125)
+                ? (islandWindow.musicPlaying ? 285 : 170)
                 : 38
 
         property real centerX: islandWindow.width / 2
@@ -85,8 +82,6 @@ function updateInputRegion() {
 
         clip: true
 
-        // Refresh the mask after position or size changes.
-        // During dragging, refresh only after the pointer is released.
         onXChanged: {
             if (!islandDragHandler.active)
                 Qt.callLater(islandWindow.updateInputRegion)
@@ -155,14 +150,16 @@ function updateInputRegion() {
                 )
             }
         }
+
         Component.onCompleted: {
-        Qt.callLater(updateInputRegion)
+            Qt.callLater(islandWindow.updateInputRegion)
         }
 
-            onVisibleChanged: {
+        onVisibleChanged: {
             if (visible)
-               Qt.callLater(updateInputRegion)
+                Qt.callLater(islandWindow.updateInputRegion)
         }
+
         Behavior on width {
             NumberAnimation {
                 duration: 280
@@ -233,6 +230,10 @@ function updateInputRegion() {
             z: 2
         }
 
+        // ======================================
+        // COMPACT CONTENT
+        // ======================================
+
         Item {
             id: compactContent
 
@@ -241,9 +242,94 @@ function updateInputRegion() {
 
             z: 3
 
-            Row {
+            // Volume icon - first position
+            Item {
+                id: compactVolumeIcon
+
+                width: 18
+                height: 20
+
                 anchors.left: parent.left
-                anchors.leftMargin: 18
+                anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+
+                property bool isMuted:
+                    volumeController.muted ||
+                    volumeController.volume === 0
+
+                property bool isLow:
+                    volumeController.volume < 35
+
+                Canvas {
+                    id: compactVolumeCanvas
+
+                    anchors.fill: parent
+
+                    onPaint: {
+                        const ctx = getContext("2d")
+                        ctx.clearRect(0, 0, width, height)
+
+                        ctx.strokeStyle = compactVolumeIcon.isMuted
+                                         ? "#77797d"
+                                         : "#eeeeee"
+
+                        ctx.fillStyle = ctx.strokeStyle
+                        ctx.lineWidth = 1.6
+                        ctx.lineCap = "round"
+                        ctx.lineJoin = "round"
+
+                        ctx.beginPath()
+                        ctx.moveTo(1, 7)
+                        ctx.lineTo(5, 7)
+                        ctx.lineTo(9, 4)
+                        ctx.lineTo(9, 16)
+                        ctx.lineTo(5, 13)
+                        ctx.lineTo(1, 13)
+                        ctx.closePath()
+                        ctx.fill()
+
+                        if (compactVolumeIcon.isMuted) {
+                            ctx.beginPath()
+                            ctx.moveTo(12, 8)
+                            ctx.lineTo(17, 13)
+                            ctx.moveTo(17, 8)
+                            ctx.lineTo(12, 13)
+                            ctx.stroke()
+                        } else {
+                            ctx.beginPath()
+                            ctx.arc(8, 10, 5, -0.8, 0.8)
+                            ctx.stroke()
+
+                            if (!compactVolumeIcon.isLow) {
+                                ctx.beginPath()
+                                ctx.arc(8, 10, 8, -0.8, 0.8)
+                                ctx.stroke()
+                            }
+                        }
+                    }
+                }
+
+                Connections {
+                    target: volumeController
+
+                    function onVolumeChanged() {
+                        compactVolumeCanvas.requestPaint()
+                    }
+
+                    function onMutedChanged() {
+                        compactVolumeCanvas.requestPaint()
+                    }
+                }
+
+                Component.onCompleted: {
+                    compactVolumeCanvas.requestPaint()
+                }
+            }
+
+            // Music animation - second position
+            Row {
+                anchors.left: compactVolumeIcon.right
+                anchors.leftMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
 
                 spacing: 4
@@ -299,6 +385,7 @@ function updateInputRegion() {
                 }
             }
 
+            // Compact shortcuts
             Row {
                 anchors.right: parent.right
                 anchors.rightMargin: 12
@@ -342,6 +429,10 @@ function updateInputRegion() {
             }
         }
 
+        // ======================================
+        // EXPANDED CONTENT
+        // ======================================
+
         Column {
             id: expandedContent
 
@@ -353,6 +444,10 @@ function updateInputRegion() {
             visible: islandWindow.expanded
 
             z: 3
+
+            // ======================================
+            // MUSIC PLAYER
+            // ======================================
 
             Column {
                 id: musicPlayer
@@ -620,13 +715,225 @@ function updateInputRegion() {
                 }
             }
 
+            // ======================================
+            // SYSTEM VOLUME CONTROL
+            // ======================================
+
+            Row {
+                id: volumeControl
+
+                width: parent.width
+                height: 34
+
+                spacing: 8
+
+                // Clickable volume icon - expanded mode only
+                Item {
+                    id: expandedVolumeIcon
+
+                    width: 24
+                    height: 30
+
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    property bool isMuted:
+                        volumeController.muted ||
+                        volumeController.volume === 0
+
+                    property bool isLow:
+                        volumeController.volume < 35
+
+                    Canvas {
+                        id: expandedVolumeCanvas
+
+                        width: 18
+                        height: 20
+
+                        anchors.centerIn: parent
+
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+
+                            ctx.strokeStyle = expandedVolumeIcon.isMuted
+                                             ? "#77797d"
+                                             : "#eeeeee"
+
+                            ctx.fillStyle = ctx.strokeStyle
+                            ctx.lineWidth = 1.6
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+
+                            ctx.beginPath()
+                            ctx.moveTo(1, 7)
+                            ctx.lineTo(5, 7)
+                            ctx.lineTo(9, 4)
+                            ctx.lineTo(9, 16)
+                            ctx.lineTo(5, 13)
+                            ctx.lineTo(1, 13)
+                            ctx.closePath()
+                            ctx.fill()
+
+                            if (expandedVolumeIcon.isMuted) {
+                                ctx.beginPath()
+                                ctx.moveTo(12, 8)
+                                ctx.lineTo(17, 13)
+                                ctx.moveTo(17, 8)
+                                ctx.lineTo(12, 13)
+                                ctx.stroke()
+                            } else {
+                                ctx.beginPath()
+                                ctx.arc(8, 10, 5, -0.8, 0.8)
+                                ctx.stroke()
+
+                                if (!expandedVolumeIcon.isLow) {
+                                    ctx.beginPath()
+                                    ctx.arc(8, 10, 8, -0.8, 0.8)
+                                    ctx.stroke()
+                                }
+                            }
+                        }
+                    }
+
+                    Connections {
+                        target: volumeController
+
+                        function onVolumeChanged() {
+                            expandedVolumeCanvas.requestPaint()
+                        }
+
+                        function onMutedChanged() {
+                            expandedVolumeCanvas.requestPaint()
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.PointingHandCursor
+
+                        onClicked: {
+                            volumeController.toggleMute()
+                        }
+                    }
+
+                    Component.onCompleted: {
+                        expandedVolumeCanvas.requestPaint()
+                    }
+                }
+
+                Item {
+                    id: volumeSlider
+
+                    width: parent.width - 115
+                    height: parent.height
+
+                    function updateVolume(mouseX) {
+                        const percentage = Math.max(
+                            0,
+                            Math.min(1, mouseX / width)
+                        )
+
+                        volumeController.setVolume(
+                            Math.round(percentage * 100)
+                        )
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 5
+
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        radius: 4
+                        color: "#393a3e"
+
+                        Rectangle {
+                            width: parent.width *
+                                   (volumeController.volume / 100)
+
+                            height: parent.height
+
+                            radius: 4
+                            color: "#eeeeee"
+
+                            Behavior on width {
+                                NumberAnimation {
+                                    duration: 100
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 13
+                            height: 13
+
+                            radius: 7
+
+                            x: Math.max(
+                                0,
+                                Math.min(
+                                    parent.width - width,
+                                    parent.width *
+                                    (volumeController.volume / 100) -
+                                    width / 2
+                                )
+                            )
+
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            color: "#ffffff"
+
+                            border.width: 1
+                            border.color: "#aaaaaa"
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+
+                        acceptedButtons: Qt.LeftButton
+
+                        onPressed: function(mouse) {
+                            volumeSlider.updateVolume(mouse.x)
+                        }
+
+                        onPositionChanged: function(mouse) {
+                            if (pressed)
+                                volumeSlider.updateVolume(mouse.x)
+                        }
+                    }
+                }
+
+                Text {
+                    width: 35
+                    height: parent.height
+
+                    text: volumeController.volume + "%"
+
+                    color: "#dddddd"
+
+                    font.pixelSize: 11
+                    font.bold: true
+
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignRight
+                }
+            }
+
+            // ======================================
+            // SHORTCUTS
+            // ======================================
+
             Row {
                 width: parent.width
 
                 spacing: 8
 
                 Repeater {
-                    model: shortcutModel
+                    model: Math.min(shortcutModel.count, 5)
 
                     delegate: ShortcutButton {
                         width: 36
@@ -648,6 +955,8 @@ function updateInputRegion() {
                     width: 36
                     height: 36
 
+                    visible: shortcutModel.count < 5
+
                     label: "Adicionar atalho"
                     icon: "+"
 
@@ -656,6 +965,10 @@ function updateInputRegion() {
                     }
                 }
             }
+
+            // ======================================
+            // CLOSE BUTTON
+            // ======================================
 
             Item {
                 width: 20

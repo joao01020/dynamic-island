@@ -25,11 +25,21 @@ qt_policy(SET QTP0004 NEW)
 qt_standard_project_setup()
 
 qt_add_executable(DynamicIslandApp
+
+        # Volume integration
+    src/integrations/volume/VolumeController.cpp
+    src/integrations/volume/VolumeController.h
+
+    
     src/main.cpp
 
     # Music integration
     src/integrations/music/MusicController.cpp
     src/integrations/music/MusicController.h
+
+    # Volume integration
+    src/integrations/volume/VolumeController.cpp
+    src/integrations/volume/VolumeController.h
 
     # Shortcut model
     src/integrations/shortcuts/ShortcutModel.cpp
